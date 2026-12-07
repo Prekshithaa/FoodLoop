@@ -1,0 +1,43 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+*.db
+*.db-*
+*.sqlite*
+.env
+.env.*
+!.env.example
+!**/.env.example
+.streamlit/secrets.toml
+
+# Local databases and backup copies
+*.db*
+*.sqlite*
+*.sqlite3*
+
+# Generated server and build output
+server/dist/
+dist/
+build/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# Logs and test/tool caches
+*.log
+logs/
+**/logs/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+htmlcov/
+
+# Local migration output can contain database records
+scripts/sqlite_migrated_data.sql
+
+# Generated or test-backup ML models
+ml-service/app/model_artifacts*.pkl

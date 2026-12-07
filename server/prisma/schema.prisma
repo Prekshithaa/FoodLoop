@@ -1,0 +1,295 @@
+// Prisma Schema for FoodLoop full-stack application
+// Database: PostgreSQL with Prisma ORM
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  FOOD_PROVIDER
+  RECIPIENT_ORGANIZATION
+}
+
+enum MealType {
+  BREAKFAST
+  LUNCH
+  SNACKS
+  DINNER
+}
+
+enum PortionSize {
+  TOO_LITTLE
+  JUST_RIGHT
+  TOO_MUCH
+}
+
+enum WasteObservation {
+  NONE
+  LITTLE
+  A_LOT
+  NOT_SURE
+}
+
+enum WasteType {
+  PLATE_WASTE
+  UNSERVED_SURPLUS
+}
+
+enum SurplusStatus {
+  AVAILABLE
+  PARTIALLY_RESERVED
+  FULLY_RESERVED
+  COMPLETED
+  EXPIRED
+  CANCELLED
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+  COLLECTED
+}
+
+enum NotificationType {
+  REQUEST_SUBMITTED
+  REQUEST_ACCEPTED
+  REQUEST_REJECTED
+  PICKUP_COMPLETED
+  DEADLINE_REMINDER
+  FEEDBACK_RECEIVED
+  SYSTEM_ALERT
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  role         Role
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  studentProfile   StudentProfile?
+  providerProfile  ProviderProfile?
+  recipientProfile RecipientProfile?
+  notifications    Notification[]
+
+  @@index([email])
+  @@index([role])
+}
+
+model StudentProfile {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName      String
+  college       String
+  contactNumber String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  mealFeedbacks MealFeedback[]
+}
+
+model ProviderProfile {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationName String
+  organizationType String   // Hostel, PG, College Mess, Hotel, Restaurant
+  address          String
+  contactNumber    String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  mealFeedbacks  MealFeedback[]
+  dailyMeals     DailyMeal[]
+  wasteRecords   WasteRecord[]
+  mealHistories  MealHistory[]
+  surplusListings SurplusFood[]
+  pickupRecords  PickupRecord[]
+}
+
+model RecipientProfile {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationName String
+  organizationType String   // NGO, Shelter, Old-Age Home, Charitable Trust
+  address          String
+  contactNumber    String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  foodRequests  FoodRequest[]
+  pickupRecords PickupRecord[]
+}
+
+model MealFeedback {
+  id                 String           @id @default(uuid())
+  studentId          String
+  student            StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  providerId         String
+  provider           ProviderProfile  @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  mealType           MealType
+  dishName           String
+  rating             Int              // Overall rating 1 to 5
+  tasteRating        Int              @default(3) // Taste rating 1 to 5
+  portionSize        PortionSize
+  hadLeftover        Boolean          @default(false)
+  leftoverQuantityKg Decimal?         @db.Decimal(6, 2)
+  wasteObservation   WasteObservation @default(NONE)
+  suggestion         String?
+  createdAt          DateTime         @default(now())
+
+  @@index([studentId])
+  @@index([providerId])
+  @@index([mealType])
+  @@index([createdAt])
+}
+
+model DailyMeal {
+  id                 String          @id @default(uuid())
+  providerId         String
+  provider           ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  mealDate           DateTime        @db.Date
+  mealType           MealType
+  menu               String
+  expectedAttendance Int
+  actualAttendance   Int
+  preparedKg         Decimal         @db.Decimal(8, 2)
+  plateWasteKg       Decimal         @default(0.0) @db.Decimal(8, 2)
+  surplusKg          Decimal         @default(0.0) @db.Decimal(8, 2)
+  consumedKg         Decimal         @db.Decimal(8, 2)
+  notes              String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@index([providerId])
+  @@index([mealDate])
+}
+
+model WasteRecord {
+  id          String          @id @default(uuid())
+  providerId  String
+  provider    ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  wasteType   WasteType
+  mealType    MealType
+  dishName    String?
+  quantityKg  Decimal         @db.Decimal(8, 2)
+  recordDate  DateTime        @db.Date
+  notes       String?
+  createdAt   DateTime        @default(now())
+
+  @@index([providerId])
+  @@index([recordDate])
+  @@index([wasteType])
+  @@index([mealType])
+}
+
+model MealHistory {
+  id                 String          @id @default(uuid())
+  providerId         String
+  provider           ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  mealDate           DateTime        @db.Date
+  mealType           MealType
+  menu               String
+  expectedAttendance Int
+  actualAttendance   Int
+  preparedKg         Decimal         @db.Decimal(8, 2)
+  plateWasteKg       Decimal         @default(0.0) @db.Decimal(8, 2)
+  surplusKg          Decimal         @default(0.0) @db.Decimal(8, 2)
+  consumedKg         Decimal         @db.Decimal(8, 2)
+  studentFeedback    String?
+  notes              String?
+  createdAt          DateTime        @default(now())
+
+  @@index([providerId])
+  @@index([mealDate])
+  @@index([mealType])
+}
+
+model SurplusFood {
+  id                  String          @id @default(uuid())
+  providerId          String
+  provider            ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  foodName            String
+  category            String          // Cooked Meal, Rice & Grains, Breads, Vegetables, Fruits, Dairy, Bakery
+  quantityAvailable   Decimal         @db.Decimal(8, 2)
+  totalQuantity       Decimal         @db.Decimal(8, 2)
+  unit                String          @default("kg") // kg, portions, packets
+  preparationTime     String          // e.g. "12:30 PM" or ISO time
+  collectionDeadline  String          // e.g. "03:30 PM" or ISO time
+  pickupAddress       String
+  storageInstructions String?
+  safetyConfirmed     Boolean         @default(false)
+  status              SurplusStatus   @default(AVAILABLE)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  foodRequests FoodRequest[]
+
+  @@index([providerId])
+  @@index([status])
+  @@index([category])
+}
+
+model FoodRequest {
+  id                String           @id @default(uuid())
+  surplusFoodId     String
+  surplusFood       SurplusFood      @relation(fields: [surplusFoodId], references: [id], onDelete: Cascade)
+  recipientId       String
+  recipient         RecipientProfile @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  requestedQuantity Decimal          @db.Decimal(8, 2)
+  message           String?
+  status            RequestStatus    @default(PENDING)
+  rejectionReason   String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  pickupRecord PickupRecord?
+
+  @@index([surplusFoodId])
+  @@index([recipientId])
+  @@index([status])
+}
+
+model PickupRecord {
+  id                String           @id @default(uuid())
+  foodRequestId     String           @unique
+  foodRequest       FoodRequest      @relation(fields: [foodRequestId], references: [id], onDelete: Cascade)
+  providerId        String
+  provider          ProviderProfile  @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  recipientId       String
+  recipient         RecipientProfile @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  collectedQuantity Decimal          @db.Decimal(8, 2)
+  collectedAt       DateTime         @default(now())
+  verificationNotes String?
+  signatureOrOtp    String?
+
+  @@index([providerId])
+  @@index([recipientId])
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      NotificationType @default(SYSTEM_ALERT)
+  isRead    Boolean          @default(false)
+  link      String?
+  createdAt DateTime         @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+}
