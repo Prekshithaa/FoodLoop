@@ -8,7 +8,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import requests
 import streamlit as st
-from auth_client import ROLE_LABELS, authenticate, logout, new_auth_session, register
+from auth_client import ROLE_LABELS, authenticate, logout, new_auth_session, register, restore_authentication
 from workflows import create_food_request, update_food_request_status
 
 
@@ -273,7 +273,17 @@ def show_empty(message):
     st.info(message)
 
 
-ML_SERVICE_URL = os.getenv("FOODLOOP_ML_URL", "http://localhost:8000").rstrip("/")
+def streamlit_setting(name, default=""):
+    value = os.getenv(name, "").strip()
+    if value:
+        return value
+    try:
+        return str(st.secrets.get(name, default)).strip()
+    except Exception:
+        return default
+
+
+ML_SERVICE_URL = streamlit_setting("FOODLOOP_ML_URL").rstrip("/")
 
 
 def build_ml_history_payload(history_df):
@@ -318,10 +328,17 @@ def request_ml_prediction(expected_students, meal_type, day_of_week=None, histor
         "dayOfWeek": date.today().weekday() if day_of_week is None else int(day_of_week),
         "historicalRecords": build_ml_history_payload(history_df),
     }
+    headers = {}
+    service_key = streamlit_setting("ML_SERVICE_API_KEY")
+    if not ML_SERVICE_URL:
+        return None, "ML service is not configured (set FOODLOOP_ML_URL in Streamlit secrets or the environment)"
+    if service_key:
+        headers["X-FoodLoop-Service-Key"] = service_key
     try:
         resp = requests.post(
             f"{ML_SERVICE_URL}/api/ml/predict-demand",
             json=payload,
+            headers=headers,
             timeout=3,
         )
         if resp.status_code == 200:
@@ -626,6 +643,16 @@ if "user" not in st.session_state:
     st.session_state.user = None
 if "auth_session" not in st.session_state:
     st.session_state.auth_session = new_auth_session()
+if "auth_restore_checked" not in st.session_state:
+    st.session_state.auth_restore_checked = True
+    restored_user, restore_error = restore_authentication(st.session_state.auth_session)
+    if restored_user:
+        st.session_state.user = restored_user
+        st.session_state.authenticated_at = datetime.now().timestamp()
+    elif restore_error:
+        st.session_state.auth_restore_error = restore_error
+if st.session_state.get("auth_restore_error"):
+    st.warning(st.session_state.pop("auth_restore_error"))
 if st.session_state.user and datetime.now().timestamp() - st.session_state.get("authenticated_at", 0) > 12 * 60 * 60:
     logout(st.session_state.auth_session)
     st.session_state.user = None

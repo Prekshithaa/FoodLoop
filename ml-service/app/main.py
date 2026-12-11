@@ -3,7 +3,9 @@ FastAPI Microservice for FoodLoop Machine Learning & Demand Prediction.
 """
 from typing import List, Optional, Dict, Any
 from datetime import datetime
-from fastapi import FastAPI, HTTPException, status
+import hmac
+import os
+from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -22,11 +24,24 @@ app = FastAPI(
     version="1.0.0",
 )
 
+ML_SERVICE_API_KEY = os.getenv("ML_SERVICE_API_KEY", "")
+if os.getenv("NODE_ENV") == "production" and not ML_SERVICE_API_KEY:
+    raise RuntimeError("ML_SERVICE_API_KEY must be configured in production.")
+
+
+def require_service_key(service_key: Optional[str] = Header(default=None, alias="X-FoodLoop-Service-Key")):
+    # Local development can run without an internal service key. Production cannot.
+    if not ML_SERVICE_API_KEY and os.getenv("NODE_ENV") != "production":
+        return
+    if not service_key or not hmac.compare_digest(service_key, ML_SERVICE_API_KEY):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Service authentication required.")
+
 # CORS configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    # Calls use a service key; browser cookies are not used by this API.
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -66,7 +81,7 @@ def health_check():
     }
 
 
-@app.get("/api/ml/model-info")
+@app.get("/api/ml/model-info", dependencies=[Depends(require_service_key)])
 def get_model_info():
     """
     Returns current model status, version, and training metrics.
@@ -97,7 +112,7 @@ def get_model_info():
     }
 
 
-@app.post("/api/ml/predict-demand")
+@app.post("/api/ml/predict-demand", dependencies=[Depends(require_service_key)])
 def predict_demand_endpoint(req: PredictRequest):
     """
     Predicts required preparation quantity and expected waste.
@@ -118,7 +133,7 @@ def predict_demand_endpoint(req: PredictRequest):
         )
 
 
-@app.post("/api/ml/train")
+@app.post("/api/ml/train", dependencies=[Depends(require_service_key)])
 def train_model_endpoint(req: TrainRequest):
     """
     Trains regression models using the provided historical meal dataset.

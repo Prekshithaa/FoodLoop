@@ -66,7 +66,7 @@ Create server/.env using the blank template in server/.env.example. Set:
 
 - DATABASE_URL to your PostgreSQL connection string.
 - JWT_SECRET to a private random value of at least 32 characters.
-- Optional PORT, CLIENT_URL, JWT_EXPIRES_IN, and ML_SERVICE_URL.
+- Optional PORT, CLIENT_URL, JWT_EXPIRES_IN, ML_SERVICE_URL, and ML_SERVICE_API_KEY.
 
 For PowerShell, a random development JWT secret can be generated with:
 
@@ -74,7 +74,7 @@ For PowerShell, a random development JWT secret can be generated with:
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ~~~
 
-Set FOODLOOP_API_URL for Streamlit if the Node API is not at http://localhost:5000. Set FOODLOOP_ML_URL if FastAPI is not at http://localhost:8000. These are service addresses, not secrets.
+Set FOODLOOP_API_URL to the Node API origin. For local development only, this can be explicitly set to http://localhost:5000. In Streamlit Community Cloud, set FOODLOOP_API_URL in app secrets to the deployed HTTPS API origin. Set FOODLOOP_ML_URL when Streamlit calls the FastAPI service directly; set ML_SERVICE_API_KEY there when the ML service requires its shared service key. These are service settings; keep ML_SERVICE_API_KEY private.
 
 For a fresh, empty PostgreSQL database only, create the Prisma tables with:
 
@@ -83,7 +83,7 @@ cd server
 npm.cmd run prisma:push
 ~~~
 
-Review an existing PostgreSQL database before applying Prisma schema changes. Do not use the example database URL or a production secret in source control.
+Review an existing PostgreSQL database before applying Prisma schema changes. Do not use the example database URL or a production secret in source control. Render uses the checked-in Prisma migration through prisma:deploy; it does not import or modify the Streamlit SQLite database. See [DEPLOYMENT.md](DEPLOYMENT.md) for Render and Streamlit Community Cloud steps.
 
 ## Start services
 
