@@ -3,6 +3,13 @@ import { MealType } from '@prisma/client';
 import { ENV } from '../config/env';
 import { prisma } from '../config/db';
 
+const mlServiceRequestConfig = (timeout: number) => ({
+  timeout,
+  headers: ENV.ML_SERVICE_API_KEY
+    ? { 'X-FoodLoop-Service-Key': ENV.ML_SERVICE_API_KEY }
+    : {},
+});
+
 export async function predictDemandWithML(params: {
   providerProfileId: string;
   mealType: MealType;
@@ -40,9 +47,9 @@ export async function predictDemandWithML(params: {
   };
 
   try {
-    const response = await axios.post(`${ENV.ML_SERVICE_URL}/api/ml/predict-demand`, payload, {
-      timeout: 5000,
-    });
+    const response = await axios.post(
+      `${ENV.ML_SERVICE_URL}/api/ml/predict-demand`, payload, mlServiceRequestConfig(5000)
+    );
     return response.data;
   } catch (error: any) {
     console.warn(`[ML Service Warning] Unable to reach ML service at ${ENV.ML_SERVICE_URL}: ${error.message}. Using statistical fallback.`);
@@ -109,9 +116,9 @@ export async function trainMLModel(providerProfileId: string) {
   };
 
   try {
-    const response = await axios.post(`${ENV.ML_SERVICE_URL}/api/ml/train`, payload, {
-      timeout: 10000,
-    });
+    const response = await axios.post(
+      `${ENV.ML_SERVICE_URL}/api/ml/train`, payload, mlServiceRequestConfig(10000)
+    );
     return response.data;
   } catch (error: any) {
     return {
@@ -124,9 +131,9 @@ export async function trainMLModel(providerProfileId: string) {
 
 export async function getMLModelInfo() {
   try {
-    const response = await axios.get(`${ENV.ML_SERVICE_URL}/api/ml/model-info`, {
-      timeout: 4000,
-    });
+    const response = await axios.get(
+      `${ENV.ML_SERVICE_URL}/api/ml/model-info`, mlServiceRequestConfig(4000)
+    );
     return response.data;
   } catch (error: any) {
     return {

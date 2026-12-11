@@ -1,0 +1,54 @@
+# FoodLoop Render Blueprint
+# Creates free tier API/ML services and a separate, temporary PostgreSQL database.
+# Streamlit calls the API server-to-server, so browser CORS is not required.
+services:
+  - type: web
+    name: foodloop-api
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm ci --include=dev && npm run prisma:generate && npm run prisma:deploy && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: foodloop-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        value: https://foodloop-yqpq6i2eyttjkmwxevn8rb.streamlit.app
+      - key: ML_SERVICE_URL
+        fromService:
+          name: foodloop-ml
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: ML_SERVICE_API_KEY
+        fromService:
+          name: foodloop-ml
+          type: web
+          envVarKey: ML_SERVICE_API_KEY
+
+  - type: web
+    name: foodloop-ml
+    runtime: python
+    rootDir: ml-service
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ML_SERVICE_API_KEY
+        generateValue: true
+
+databases:
+  - name: foodloop-db
+    # Free Render databases are temporary and expire; do not use for durable production data.
+    plan: free
+    databaseName: foodloop
+    user: foodloop
